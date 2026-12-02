@@ -263,6 +263,23 @@ The window appears on the unkernel desktop. `qt6-wayland` stays installed on the
 wland wireshark
 ```
 
+The window can open and still refuse to capture. The guest account is `user`, and Debian does not let that account capture packets until it is in the `wireshark` group. Wireshark then says to run `sudo dpkg-reconfigure wireshark-common`, answer Yes, and add yourself to the group. Do that without the question prompt:
+
+```sh
+echo 'wireshark-common wireshark-common/install-setuid boolean true' | sudo debconf-set-selections
+sudo DEBIAN_FRONTEND=noninteractive dpkg-reconfigure wireshark-common
+sudo usermod -aG wireshark user
+newgrp wireshark
+```
+
+`newgrp` starts a shell that is in the group. The window already open was started before that, so start Wireshark again from this shell:
+
+```sh
+wland wireshark
+```
+
+`dumpcap -D` should list `eth0`. The group membership stays on the browser’s data disk. A later terminal still needs a new shell, or `newgrp wireshark`, before capture works.
+
 ## Start Docker in the guest
 
 These commands also run in the Debian terminal on the page. The Docker launcher installs `docker.io`, `docker-cli`, and `crun`, then prints:
@@ -289,6 +306,25 @@ sudo dpkg --configure -a
 ```sh
 docker run --rm hello-world
 ```
+
+## The page on the VPS
+
+The same desktop is published at **https://unkernel.198-251-72-41.nip.io/**, next to the other `name.198-251-72-41.nip.io` sites.
+
+The kernel, Alpine, Debian, and the guest network proxy are served from that address. The project’s own mirror and Wisp server only accept unkernel.dev and localhost, so this copy does not use them. The certificate renews with the server’s existing Certbot job and expires on 2027-03-02.
+
+Restart it from the server:
+
+```sh
+systemctl restart unkernel-web unkernel-wisp
+```
+
+| Piece | Where |
+| --- | --- |
+| Page | systemd `unkernel-web`, Node at `127.0.0.1:3010`, files in `/opt/unkernel/web` |
+| Guest network | systemd `unkernel-wisp`, `127.0.0.1:3011`, proxied at `/wisp/` |
+| nginx | `/etc/nginx/sites-available/unkernel` |
+| Certificate | `/etc/letsencrypt/live/unkernel.198-251-72-41.nip.io/` |
 
 ## What is installed where
 
