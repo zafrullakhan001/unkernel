@@ -16,7 +16,7 @@ Checked versions from this install:
 
 Do this each time you want the desktop. Dependencies are already installed.
 
-1. Open a new PowerShell window. The profile at `Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` sets `NODE_OPTIONS=--use-system-ca`, which this PC needs for HTTPS. A window that was already open before that profile existed does not have it.
+1. Open a new PowerShell window. Cursor’s terminal is PowerShell 7, whose profile is `Documents\PowerShell\Microsoft.PowerShell_profile.ps1` (not the Windows PowerShell 5.1 profile). That profile sets `NODE_OPTIONS=--use-system-ca`. A window already open does not reload it. `pnpm dev` also passes `--use-system-ca` itself, so an old window can still start the page.
 2. Start the dev server:
 
 ```powershell
@@ -184,6 +184,10 @@ To start the page again later, follow [Start the browser page](#start-the-browse
 
 ## Problems hit on this machine
 
+### `pnpm dev` says `cannot find the page's release` and `fetch failed`
+
+The dev server asks GitHub which kernel release to serve. Node refused the certificate, so Vite stopped before opening port 8080. `web/package.json` starts Vite with `node --use-system-ca` so this does not depend on the terminal. Run `pnpm dev` again. If the message is still the old one, the edited script was not the command that ran.
+
 ### npm or `unkernel` cannot download (`UNABLE_TO_VERIFY_LEAF_SIGNATURE` or `fetch failed`)
 
 Node is not using the Windows certificate store. Repeat step 1 and open a new terminal. Confirm with:
@@ -224,6 +228,67 @@ Then run `pnpm dev` again. If a later `pnpm install` wipes `node_modules`, repea
 ### Port 8080 is already in use
 
 Another `pnpm dev` is still running. Use that one, or stop it and start again. The page is http://localhost:8080/.
+
+## Start Wireshark in the guest
+
+These commands run in the Debian terminal on the page, not in Windows PowerShell. The page has to be open at http://localhost:8080/ first.
+
+Install Wireshark once:
+
+```sh
+sudo apt-get update
+sudo apt-get install -y wireshark
+```
+
+Running `wireshark` by itself then aborts. Qt has no display inside the plain shell. The messages look like this:
+
+```text
+Could not find the Qt platform plugin "wayland"
+could not connect to display
+xcb-cursor0 or libxcb-cursor0 is needed to load the Qt xcb platform plugin
+This application failed to start because no Qt platform plugin could be initialized
+Available platform plugins are: vkkhrdisplay, minimalegl, eglfs, vnc, minimal, linuxfb, xcb, offscreen
+```
+
+The Wayland plugin is not installed, and there is no X server, so `libxcb-cursor0` alone does not open a window. Install Qt’s Wayland plugin and start Wireshark through the page’s compositor, the same way `wland foot` shows a terminal window on the desktop:
+
+```sh
+sudo apt-get install -y qt6-wayland
+wland wireshark
+```
+
+The window appears on the unkernel desktop. `qt6-wayland` stays installed on the browser’s data disk, so the next time only this is needed:
+
+```sh
+wland wireshark
+```
+
+## Start Docker in the guest
+
+These commands also run in the Debian terminal on the page. The Docker launcher installs `docker.io`, `docker-cli`, and `crun`, then prints:
+
+```text
+Errors were encountered while processing:
+ nginx
+E: Sub-process /usr/bin/dpkg returned an error code (1)
+docker: installing docker.io, docker-cli and crun failed
+```
+
+Docker’s packages are already installed. `apt` stopped because `nginx` was left half-configured, and one unfinished package blocks every later install. nginx’s start script failed because Debian’s default site also listens on `[::]:80`, and this guest has no IPv6.
+
+Remove that listen line, then let `dpkg` finish the unfinished package:
+
+```sh
+sudo sed -i '/listen \[::\]:80/d' /etc/nginx/sites-available/default
+sudo nginx -t
+sudo dpkg --configure -a
+```
+
+`nginx -t` should report `syntax is ok` and `test is successful`. `dpkg` should finish with no `Errors were encountered` line. Start Docker again:
+
+```sh
+docker run --rm hello-world
+```
 
 ## What is installed where
 
