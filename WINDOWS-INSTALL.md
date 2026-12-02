@@ -12,6 +12,38 @@ Checked versions from this install:
 - pnpm 12.14.0 (the version in `package.json` `packageManager`)
 - CLI package `unkernel@0.3.0-261130-3ef745b`
 
+## Start the browser page
+
+Do this each time you want the desktop. Dependencies are already installed.
+
+1. Open a new PowerShell window. The profile at `Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` sets `NODE_OPTIONS=--use-system-ca`, which this PC needs for HTTPS. A window that was already open before that profile existed does not have it.
+2. Start the dev server:
+
+```powershell
+cd C:\xampp\htdocs\unkernel
+pnpm dev
+```
+
+3. Wait until the window prints:
+
+```text
+Local:   http://localhost:8080/
+```
+
+4. Open http://localhost:8080/ in Chrome or Edge. The tab title changes to a play icon when Debian is running. **Ctrl-Shift-O** opens the app launcher.
+5. Leave that PowerShell window open. Closing it stops the page.
+
+If that window says `pnpm` is not recognized:
+
+```powershell
+cd C:\xampp\htdocs\unkernel
+corepack pnpm -C web dev
+```
+
+If it says port 8080 is already in use, the page is already running. Open http://localhost:8080/ and do not start a second server.
+
+The dev server also prints LAN addresses. A phone on the same network can open `http://<this-pc>:8080/`.
+
 ## 1. Trust the Windows certificate store
 
 Node on this PC cannot verify HTTPS certificates with its own store. npm and the distro download both fail with:
@@ -41,6 +73,15 @@ For the current window only, before that takes effect:
 
 ```powershell
 $env:NODE_OPTIONS = '--use-system-ca'
+```
+
+Cursor can keep an old environment, so a terminal opened inside it may still not see the user variable. The PowerShell profile below applies the same setting in every new PowerShell window. It is already installed on this PC at `C:\Users\zafru\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1`:
+
+```powershell
+if ($env:NODE_OPTIONS -notmatch "(^|\s)--use-system-ca(\s|$)") {
+    if ([string]::IsNullOrWhiteSpace($env:NODE_OPTIONS)) { $env:NODE_OPTIONS = "--use-system-ca" }
+    else { $env:NODE_OPTIONS = "$env:NODE_OPTIONS --use-system-ca" }
+}
 ```
 
 ## 2. Clone the repository
@@ -139,12 +180,7 @@ Open that URL in Chrome or Edge. The first load downloads the kernel (about 4 MB
 
 The dev server also listens on the LAN addresses it prints, so a phone on the same network can open `http://<this-pc>:8080/`.
 
-To start the page again later, a new PowerShell window and these two lines are enough (dependencies are already installed):
-
-```powershell
-cd C:\xampp\htdocs\unkernel
-pnpm dev
-```
+To start the page again later, follow [Start the browser page](#start-the-browser-page). `pnpm install` is only needed again after `node_modules` is deleted.
 
 ## Problems hit on this machine
 
@@ -199,3 +235,4 @@ Another `pnpm dev` is still running. Use that one, or stop it and start again. T
 | Browser page | dev server from this checkout, http://localhost:8080/ |
 | Browser data disk | the browser’s own storage (OPFS), not a file in the repo |
 | pnpm 12.14.0 | `%AppData%\Roaming\npm\pnpm.cmd`, via Corepack |
+| PowerShell certificate setting | `Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` |
